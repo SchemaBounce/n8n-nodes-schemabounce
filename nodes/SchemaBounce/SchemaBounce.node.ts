@@ -167,7 +167,7 @@ export class SchemaBounce implements INodeType {
 						text,
 						contextId: options.contextId?.trim() || undefined,
 						timeoutSec: options.timeoutSec ?? DEFAULT_TIMEOUT_SEC,
-						externalId: `n8n:workflow/${this.getWorkflow().id ?? 'unsaved'}/execution/${this.getExecutionId()}`,
+						externalId: `workflow/${this.getWorkflow().id ?? 'unsaved'}/execution/${this.getExecutionId()}`,
 					});
 					output = result as unknown as IDataObject;
 				} else if (resource === 'task' && operation === 'get') {

@@ -205,9 +205,9 @@ export function sendMessage(
 			parts: [{ text: { text: input.text } }],
 			...(input.contextId ? { contextId: input.contextId } : {}),
 		},
-		// The server accepts a closed set of sources (paperclip, linear, slack,
-		// a2a). "a2a" is the generic one, so the n8n origin goes in externalId.
-		metadata: { externalRef: { source: 'a2a', externalId: input.externalId } },
+		// "n8n" is in the server's closed set of externalRef sources. Servers
+		// released before that change reject it with a 400.
+		metadata: { externalRef: { source: 'n8n', externalId: input.externalId } },
 	});
 }
 

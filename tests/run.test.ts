@@ -7,7 +7,7 @@ import {
 } from '../nodes/SchemaBounce/transport/run';
 import { CREDS, NODE, TOKEN, fakeClock, rpcErr, rpcOk, scriptedHttp, task, tokenOk } from './helpers';
 
-const input = { agentId: 'agent_1', text: 'hi', timeoutSec: 60, externalId: 'n8n:workflow/1/execution/2' };
+const input = { agentId: 'agent_1', text: 'hi', timeoutSec: 60, externalId: 'workflow/1/execution/2' };
 
 const done = task('TASK_STATE_COMPLETED', {
 	artifacts: [

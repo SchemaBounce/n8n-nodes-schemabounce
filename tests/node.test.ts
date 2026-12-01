@@ -101,7 +101,7 @@ describe('SchemaBounce execute: run agent', () => {
 			},
 		]);
 		const send = requests[1]?.body as { params: { metadata: unknown } };
-		expect(send.params.metadata).toEqual({ externalRef: { source: 'a2a', externalId: 'n8n:workflow/wf_9/execution/ex_7' } });
+		expect(send.params.metadata).toEqual({ externalRef: { source: 'n8n', externalId: 'workflow/wf_9/execution/ex_7' } });
 		expect((requests[1]?.headers as Record<string, string>).Authorization).toBe(`Bearer ${TOKEN}`);
 	});
 

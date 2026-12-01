@@ -11,5 +11,6 @@ First release.
 - A Context ID option continues an earlier conversation.
 - An agent picker lists the workspace's agents, with a By ID mode for service
   accounts that cannot list them.
+- Runs are tagged with `externalRef` source `n8n` and the workflow and execution IDs. This needs a SchemaBounce API release that accepts the `n8n` source (next production promotion).
 - Usable as a tool by the n8n AI Agent node.
 - `SchemaBounce API` credential with a token-exchange test.

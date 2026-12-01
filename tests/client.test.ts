@@ -69,7 +69,7 @@ describe('exchangeToken', () => {
 describe('rpc and sendMessage', () => {
 	it('sends the A2A request shape with the bearer token and externalRef', async () => {
 		const { http, calls } = scriptedHttp([rpcOk({ id: 'tsk_1', contextId: 'ctx_1', status: { state: 'TASK_STATE_SUBMITTED' } })]);
-		await sendMessage({ http: http, node: NODE }, CREDS, TOKEN, 'agent one', { text: 'hello', contextId: 'ctx_9', externalId: 'n8n:workflow/1/execution/2' });
+		await sendMessage({ http: http, node: NODE }, CREDS, TOKEN, 'agent one', { text: 'hello', contextId: 'ctx_9', externalId: 'workflow/1/execution/2' });
 		expect(calls[0]?.url).toBe('https://api.example.test/api/v1/a2a/ws_test/agent%20one');
 		expect(calls[0]?.headers?.Authorization).toBe(`Bearer ${TOKEN}`);
 		expect(calls[0]?.body).toEqual({
@@ -78,7 +78,7 @@ describe('rpc and sendMessage', () => {
 			method: 'message/send',
 			params: {
 				message: { role: 'user', parts: [{ text: { text: 'hello' } }], contextId: 'ctx_9' },
-				metadata: { externalRef: { source: 'a2a', externalId: 'n8n:workflow/1/execution/2' } },
+				metadata: { externalRef: { source: 'n8n', externalId: 'workflow/1/execution/2' } },
 			},
 		});
 	});

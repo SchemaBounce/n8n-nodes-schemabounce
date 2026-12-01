@@ -125,7 +125,7 @@ The node is marked usable as a tool. Add it to an **AI Agent** node's tools, set
 - **Conversations belong to the service account.** A Context ID only continues for the same service account and agent that created it. After you rotate the secret or switch accounts, the next run starts a new conversation.
 - **Waiting states.** A task that waits on a person's approval in SchemaBounce is not finished, so the node keeps waiting until the timeout. Approve it in the SchemaBounce Inbox, or raise the timeout.
 - **Cost.** Runs bill to your SchemaBounce workspace under its own budgets and approvals. The node only reports the cost.
-- **Run tagging.** Each run is tagged in SchemaBounce with the n8n workflow and execution ID, so you can trace it back.
+- **Run tagging.** Each run is tagged in SchemaBounce with the n8n workflow and execution ID (`externalRef` source `n8n`), so you can trace it back. This needs a SchemaBounce API release that accepts the `n8n` source. It ships with the next production promotion. Until then a run sent to an older API fails with HTTP 400.
 - **No secrets in output.** The node never writes the client secret or the access token to its output, errors, or logs.
 
 ## Compatibility

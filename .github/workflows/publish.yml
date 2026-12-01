@@ -1,0 +1,69 @@
+name: Publish to npm
+
+# Manual only. Run it from main after bumping "version" in package.json.
+# Auth is npm trusted publishing (OIDC): no token, no secret. The package's
+# npm settings must list this repository and this workflow filename
+# (publish.yml) as a trusted publisher. npm cannot register a trusted
+# publisher for a package that does not exist yet, so the very first version
+# is published by a maintainer by hand (see README, Releasing).
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Pack and verify only, publish nothing
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+  id-token: write # OIDC identity for npm trusted publishing and provenance
+
+concurrency:
+  group: npm-publish
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # The npm trusted publisher is bound to this environment name. Give the
+    # environment required reviewers and restrict it to the main branch in the
+    # repository settings, so a publish needs a second person's approval.
+    environment: npm-publish
+    steps:
+      - name: Refuse any ref other than main
+        if: github.ref != 'refs/heads/main'
+        run: |
+          echo "Publishing is only allowed from main (got ${GITHUB_REF})." >&2
+          exit 1
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+      - name: Require an npm CLI that supports trusted publishing
+        run: |
+          npm --version
+          node -e "const [a,b,c]=require('child_process').execSync('npm --version').toString().trim().split('.').map(Number); if (a<11||(a===11&&(b<5||(b===5&&c<1)))) { console.error('npm 11.5.1 or later is required'); process.exit(1) }"
+      - run: npm ci --ignore-scripts
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm run build
+      - run: npm test
+      - name: Refuse a version that is already published
+        run: |
+          NAME=$(node -p "require('./package.json').name")
+          VERSION=$(node -p "require('./package.json').version")
+          if npm view "${NAME}@${VERSION}" version >/dev/null 2>&1; then
+            echo "${NAME}@${VERSION} is already on npm. Bump the version first." >&2
+            exit 1
+          fi
+          echo "Publishing ${NAME}@${VERSION}"
+      - name: Dry run
+        if: inputs.dry_run
+        run: npm publish --dry-run
+      - name: Publish
+        if: ${{ !inputs.dry_run }}
+        run: npm publish

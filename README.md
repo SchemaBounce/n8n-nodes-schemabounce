@@ -142,7 +142,27 @@ npm test
 npm run build
 ```
 
-Releases publish from the **Publish to npm** GitHub Action with npm provenance. See [CHANGELOG.md](CHANGELOG.md) for versions.
+## Releasing
+
+All work lands on `development`. `main` is the release branch: it only changes through a pull request from `development`, and every npm publish runs from `main`.
+
+1. On `development`, bump `version` in `package.json` and add the `CHANGELOG.md` entry.
+2. Open a pull request from `development` to `main` and merge it.
+3. From `main`, run the **Publish to npm** workflow from the Actions tab. It defaults to a dry run that type-checks, lints, builds, tests and packs without publishing.
+4. Run it again with the dry run box cleared to publish. The workflow refuses any ref other than `main` and any version already on npm.
+
+The workflow uses npm trusted publishing: GitHub proves the workflow's identity to npm over OIDC, so there is no token and no repository secret, and npm attaches a provenance attestation.
+
+### One-time setup
+
+npm cannot register a trusted publisher for a package that does not exist yet, so a maintainer publishes the first version by hand from `main` (`npm publish --access public`). Then:
+
+1. On npmjs.com, under the package's Settings, add a trusted publisher: GitHub Actions, organization `SchemaBounce`, repository `n8n-nodes-schemabounce`, workflow filename `publish.yml`, environment `npm-publish`.
+2. Set publishing access to "Require two-factor authentication and disallow tokens".
+
+The `npm-publish` environment on GitHub requires a reviewer's approval and deploys only from protected branches, so a publish needs a second person and cannot run from `development`.
+
+See [CHANGELOG.md](CHANGELOG.md) for versions.
 
 ## Resources
 

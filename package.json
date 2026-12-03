@@ -1,12 +1,16 @@
 {
 	"name": "@schemabounce/n8n-nodes-schemabounce",
-	"version": "0.1.0",
-	"description": "Run a hosted SchemaBounce agent from an n8n workflow or as a tool for the n8n AI Agent",
+	"version": "0.2.0",
+	"description": "n8n nodes for SchemaBounce: trigger on database changes, send records into a pipeline, pause or resume routes, and run hosted agents",
 	"license": "MIT",
 	"homepage": "https://schemabounce.com/docs/integrations/connect-orchestrator",
 	"keywords": [
 		"n8n-community-node-package",
 		"schemabounce",
+		"etl",
+		"cdc",
+		"data-pipeline",
+		"webhook",
 		"a2a",
 		"ai-agent"
 	],
@@ -40,7 +44,8 @@
 			"dist/credentials/SchemaBounceApi.credentials.js"
 		],
 		"nodes": [
-			"dist/nodes/SchemaBounce/SchemaBounce.node.js"
+			"dist/nodes/SchemaBounce/SchemaBounce.node.js",
+			"dist/nodes/SchemaBounce/SchemaBounceTrigger.node.js"
 		]
 	},
 	"devDependencies": {

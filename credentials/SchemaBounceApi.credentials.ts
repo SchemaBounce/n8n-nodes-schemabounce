@@ -10,8 +10,7 @@ export class SchemaBounceApi implements ICredentialType {
 		dark: 'file:../nodes/SchemaBounce/schemabounce.svg',
 	} as const;
 
-	documentationUrl =
-		'https://github.com/SchemaBounce/n8n-nodes-schemabounce#credentials';
+	documentationUrl = 'https://github.com/SchemaBounce/n8n-nodes-schemabounce#credentials';
 
 	properties: INodeProperties[] = [
 		{
@@ -47,6 +46,15 @@ export class SchemaBounceApi implements ICredentialType {
 			default: '',
 			required: true,
 			description: 'The client secret of the same service account',
+		},
+		{
+			displayName: 'Ingest Key',
+			name: 'ingestApiKey',
+			type: 'string',
+			typeOptions: { password: true },
+			default: '',
+			description:
+				'Only for Send Records. A SchemaBounce pipeline ingest key for the route you send to (Pipeline keys in the console, or POST /pipeline/keys). The ingest endpoint does not accept the service account token. Leave empty if you only use the trigger, pause or resume, or agents.',
 		},
 	];
 

@@ -12,14 +12,17 @@ export interface SchemaBounceCredentials {
 	workspaceId: string;
 	clientId: string;
 	clientSecret: string;
+	// Only Send records uses it: the ingest endpoint takes an ingest key, not
+	// the service account token.
+	ingestApiKey?: string;
 }
 
 export interface HttpRequest {
-	method: 'GET' | 'POST';
+	method: 'GET' | 'POST' | 'PUT' | 'DELETE';
 	url: string;
 	headers?: Record<string, string>;
 	// An object is sent as JSON. A string is sent as-is.
-	body?: Record<string, unknown> | string;
+	body?: Record<string, unknown> | unknown[] | string;
 	auth?: { username: string; password: string };
 	timeoutMs?: number;
 }
@@ -89,10 +92,13 @@ export function parseCredentials(
 		workspaceId: requiredString(node, values, 'workspaceId', 'Workspace ID'),
 		clientId: requiredString(node, values, 'clientId', 'Client ID'),
 		clientSecret: requiredString(node, values, 'clientSecret', 'Client Secret'),
+		...(typeof values.ingestApiKey === 'string' && values.ingestApiKey.trim()
+			? { ingestApiKey: values.ingestApiKey.trim() }
+			: {}),
 	};
 }
 
-function asRecord(value: unknown): Record<string, unknown> | undefined {
+export function asRecord(value: unknown): Record<string, unknown> | undefined {
 	if (typeof value === 'string') {
 		try {
 			const parsed: unknown = JSON.parse(value);
@@ -103,12 +109,18 @@ function asRecord(value: unknown): Record<string, unknown> | undefined {
 			return undefined;
 		}
 	}
-	return value !== null && typeof value === 'object' ? (value as Record<string, unknown>) : undefined;
+	return value !== null && typeof value === 'object'
+		? (value as Record<string, unknown>)
+		: undefined;
 }
 
-function detailOf(body: Record<string, unknown> | undefined): string | undefined {
+export function detailOf(body: Record<string, unknown> | undefined): string | undefined {
 	const detail = body?.error_description ?? body?.message ?? body?.error;
-	return typeof detail === 'string' && detail.trim() ? detail.trim() : undefined;
+	const text = typeof detail === 'string' && detail.trim() ? detail.trim() : undefined;
+	const permission = body?.required_permission;
+	return text && typeof permission === 'string' && permission
+		? `${text} (needs ${permission})`
+		: text;
 }
 
 export async function exchangeToken(

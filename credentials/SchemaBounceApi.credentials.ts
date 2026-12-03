@@ -47,15 +47,6 @@ export class SchemaBounceApi implements ICredentialType {
 			required: true,
 			description: 'The client secret of the same service account',
 		},
-		{
-			displayName: 'Ingest Key',
-			name: 'ingestApiKey',
-			type: 'string',
-			typeOptions: { password: true },
-			default: '',
-			description:
-				'Only for Send Records. A SchemaBounce pipeline ingest key for the route you send to (Pipeline keys in the console, or POST /pipeline/keys). The ingest endpoint does not accept the service account token. Leave empty if you only use the trigger, pause or resume, or agents.',
-		},
 	];
 
 	// The test is the token exchange the node performs before every run.

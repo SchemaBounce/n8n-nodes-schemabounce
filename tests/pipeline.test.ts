@@ -211,13 +211,12 @@ describe('setRouteStatus', () => {
 });
 
 describe('sendRecords', () => {
-	it('posts the batch with the ingest key and never sends the service account token', async () => {
+	it('posts the batch with the service account bearer token and no ingest key', async () => {
 		const { http, calls } = scriptedHttp([
 			{ statusCode: 202, body: { status: 'accepted', count: 2, event_ids: ['e1', 'e2'] } },
 		]);
-		const out = await sendRecords({ http, node: NODE }, CREDS, {
+		const out = await sendRecords({ http, node: NODE }, CREDS, TOKEN, {
 			routeId: 'r2',
-			ingestKey: 'sbk_ingest_secret',
 			records: [{ id: 1 }, { id: 2 }],
 		});
 		expect(out).toEqual({ accepted: 2, eventIds: ['e1', 'e2'] });
@@ -226,8 +225,8 @@ describe('sendRecords', () => {
 			url: 'https://api.example.test/ingest/webhook/r2/batch',
 			body: [{ id: 1 }, { id: 2 }],
 		});
-		expect(calls[0]?.headers).toMatchObject({ 'X-API-Key': 'sbk_ingest_secret' });
-		expect(calls[0]?.headers).not.toHaveProperty('Authorization');
+		expect(calls[0]?.headers).toMatchObject({ Authorization: `Bearer ${TOKEN}` });
+		expect(calls[0]?.headers).not.toHaveProperty('X-API-Key');
 	});
 
 	it('splits more than 1000 records into batches', async () => {
@@ -237,41 +236,44 @@ describe('sendRecords', () => {
 			{ statusCode: 202, body: { count: 1000, event_ids: ['b'] } },
 			{ statusCode: 202, body: { count: 300, event_ids: ['c'] } },
 		]);
-		const out = await sendRecords({ http, node: NODE }, CREDS, {
+		const out = await sendRecords({ http, node: NODE }, CREDS, TOKEN, {
 			routeId: 'r2',
-			ingestKey: 'k',
 			records,
 		});
 		expect(calls.map((c) => (c.body as unknown[]).length)).toEqual([1000, 1000, 300]);
 		expect(out).toEqual({ accepted: 2300, eventIds: ['a', 'b', 'c'] });
 	});
 
-	it('requires an ingest key and at least one record', async () => {
+	it('requires at least one record', async () => {
 		const { http } = scriptedHttp([]);
 		await expect(
-			sendRecords({ http, node: NODE }, CREDS, {
-				routeId: 'r2',
-				ingestKey: '',
-				records: [{ a: 1 }],
-			}),
-		).rejects.toThrow(/Ingest key/);
-		await expect(
-			sendRecords({ http, node: NODE }, CREDS, { routeId: 'r2', ingestKey: 'k', records: [] }),
+			sendRecords({ http, node: NODE }, CREDS, TOKEN, { routeId: 'r2', records: [] }),
 		).rejects.toThrow(/at least one record/);
 	});
 
-	it('explains a rejected key without echoing it', async () => {
-		const { http } = scriptedHttp([{ statusCode: 401, body: { error: 'invalid signature' } }]);
-		const error = (await sendRecords({ http, node: NODE }, CREDS, {
+	it('names the missing scope and role on a 403', async () => {
+		const { http } = scriptedHttp([{ statusCode: 403, body: { error: 'forbidden' } }]);
+		const error = (await sendRecords({ http, node: NODE }, CREDS, TOKEN, {
 			routeId: 'r2',
-			ingestKey: 'sbk_ingest_secret',
 			records: [{ a: 1 }],
 		}).catch((e: unknown) => e)) as Error;
 		expect(codeOf(error)).toBe('http_error');
-		expect(error.message).toMatch(/ingest key/i);
-		expect(JSON.stringify(error, Object.getOwnPropertyNames(error))).not.toContain(
-			'sbk_ingest_secret',
-		);
+		expect(error.message).toMatch(/pipeline:write/);
+		expect(error.message).toMatch(/role/i);
+		expect(error.message).toMatch(/workspace/i);
+		expect(JSON.stringify(error, Object.getOwnPropertyNames(error))).not.toContain(TOKEN);
+	});
+
+	it('explains a 401 as a rejected service account token', async () => {
+		const { http } = scriptedHttp([{ statusCode: 401, body: { error: 'unauthorized' } }]);
+		const error = (await sendRecords({ http, node: NODE }, CREDS, TOKEN, {
+			routeId: 'r2',
+			records: [{ a: 1 }],
+		}).catch((e: unknown) => e)) as Error;
+		expect(codeOf(error)).toBe('http_error');
+		expect(error.message).toMatch(/service account/i);
+		expect(error.message).toMatch(/pipeline:write/);
+		expect(JSON.stringify(error, Object.getOwnPropertyNames(error))).not.toContain(TOKEN);
 	});
 });
 

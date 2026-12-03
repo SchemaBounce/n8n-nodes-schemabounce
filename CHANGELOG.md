@@ -10,9 +10,10 @@ Data movement now leads (dec-370). Agent runs stay, listed after the pipeline it
   removes both. Deliveries without a valid signature, or older than five
   minutes, are rejected. The n8n webhook URL must be public.
 - **Record → Send**: sends the input items into a pipeline route whose source is
-  an inbound webhook, in batches of up to 1000. Uses a new optional **Ingest
-  Key** field on the credential, because the ingest endpoint does not accept the
-  service account token.
+  an inbound webhook, in batches of up to 1000. Uses the service account token as a bearer, so
+  the credential stays one set of fields. The service account needs the
+  `pipeline:write` scope and a role that allows pipeline management; a 401 or
+  403 names what is missing.
 - **Pipeline Route → Pause, Resume**.
 - Environment and route pickers read from the API.
 - The `SchemaBounce` node is now version 2: new nodes default to the Record

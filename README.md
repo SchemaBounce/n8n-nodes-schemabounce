@@ -37,7 +37,7 @@ The nodes sign in with a SchemaBounce workspace service account.
 | You use | Scopes the service account needs |
 | --- | --- |
 | Trigger | `environments:read`, `pipeline:read`, `pipeline:write`, `sinks:read`, `sinks:write` |
-| Record → Send | none from the service account (see the ingest key below) |
+| Record → Send | `environments:read`, `pipeline:read` (the route list), `pipeline:write` (the send itself). The role must also allow pipeline management. |
 | Pipeline Route → Pause, Resume | `environments:read`, `pipeline:read`, `pipeline:write` |
 | Agent, Task | access to the agent. **Agents → Orchestrators → Create adapter config** creates an account limited to one agent. |
 
@@ -50,20 +50,8 @@ The nodes sign in with a SchemaBounce workspace service account.
 | Workspace ID | The workspace ID, for example `ws_abc123`. |
 | Client ID | The service account client ID. |
 | Client Secret | The service account client secret. |
-| Ingest Key | Optional. Only for **Record → Send**. See below. |
 
 **Test** on the credential exchanges the client ID and secret for a token. A green result means the credential is valid. It does not check access to a particular route or agent.
-
-### Ingest key (Record → Send only)
-
-SchemaBounce's ingest endpoint does not accept the service account token. It accepts a pipeline ingest key in the `X-API-Key` header. Create one in the SchemaBounce console (pipeline keys), or with a service account that has `pipeline:write`:
-
-```
-POST /api/v1/workspaces/{workspaceId}/pipeline/keys
-{ "name": "n8n", "environment_id": "env_..." }
-```
-
-The secret in the response is shown once. Paste it into **Ingest Key**. The node sends it only to the ingest endpoint and never logs it.
 
 ## SchemaBounce Trigger
 
@@ -109,7 +97,7 @@ Sends every input item to a pipeline route whose source is an inbound webhook, a
 | --- | --- |
 | Route | A webhook-source route. The list shows webhook routes in every environment. |
 
-Needs the **Ingest Key** on the credential. Output:
+Sends with the same service account token as every other operation, as `Authorization: Bearer`. There is no separate ingest key. The service account needs the `pipeline:write` scope and a role that allows pipeline management, and the route must be in the credential's workspace; otherwise the node fails and names what is missing. Output:
 
 ```json
 { "accepted": 3, "eventIds": ["47612537-0e35-4e63-988a-635e77f0c94e", "..."], "routeId": "79a6fab9-bfa0-4951-8322-e10d7abda0c7" }

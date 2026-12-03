@@ -281,22 +281,16 @@ export async function setRouteStatus(
 }
 
 // sendRecords pushes JSON records into a route whose source is an inbound
-// webhook. The ingest endpoint does not take the service account token: it
-// accepts an ingest key (X-API-Key) or an HMAC of the body with the route's
-// signing secret. The key is the one extra secret the user supplies.
+// webhook. The ingest endpoint accepts the service account's own access token
+// as a bearer, so Send uses the same credential as every other operation. The
+// token needs the pipeline:write scope, a role that allows pipeline
+// management, and the route must be in the token's workspace.
 export async function sendRecords(
 	deps: ClientDeps,
 	creds: SchemaBounceCredentials,
-	input: { routeId: string; ingestKey: string; records: unknown[] },
+	token: string,
+	input: { routeId: string; records: unknown[] },
 ): Promise<{ accepted: number; eventIds: string[] }> {
-	const key = input.ingestKey.trim();
-	if (!key) {
-		throw failure(
-			deps.node,
-			'Ingest key is required to send records. Add it to the SchemaBounce API credential.',
-			'invalid_credentials',
-		);
-	}
 	if (input.records.length === 0) {
 		throw failure(deps.node, 'Send at least one record', 'invalid_input');
 	}
@@ -307,14 +301,22 @@ export async function sendRecords(
 		const response = await deps.http({
 			method: 'POST',
 			url: `${creds.apiUrl}/ingest/webhook/${encodeURIComponent(input.routeId)}/batch`,
-			headers: { Accept: 'application/json', 'X-API-Key': key },
+			headers: bearer(token),
 			body: chunk,
 			timeoutMs: TIMEOUT_MS,
 		});
-		if (response.statusCode === 401 || response.statusCode === 403) {
+		if (response.statusCode === 401) {
 			throw failure(
 				deps.node,
-				"SchemaBounce refused the ingest key for this route. Check the key and that it belongs to the route's workspace and environment.",
+				'SchemaBounce rejected the service account token for Send records. Use a workspace service account (not a person or an agent-only account) with the pipeline:write scope.',
+				'http_error',
+				{ status: response.statusCode },
+			);
+		}
+		if (response.statusCode === 403) {
+			throw failure(
+				deps.node,
+				"SchemaBounce refused Send records. The service account needs the pipeline:write scope and a role that allows pipeline management, and the route must be in the credential's workspace.",
 				'http_error',
 				{ status: response.statusCode },
 			);

@@ -38,7 +38,7 @@ function executeContext(opts: {
 	const h = http(opts.responses);
 	const context = {
 		getInputData: () => (opts.items ?? [{}]).map((json) => ({ json })),
-		getCredentials: async () => opts.credentials ?? { ...CREDS, ingestApiKey: 'sbk_ingest_secret' },
+		getCredentials: async () => opts.credentials ?? { ...CREDS },
 		getNode: () => NODE,
 		getWorkflow: () => ({ id: 'wf_9' }),
 		getExecutionId: () => 'ex_7',
@@ -83,11 +83,11 @@ describe('SchemaBounce node description: ETL first (dec-370)', () => {
 	});
 });
 
-describe('SchemaBounceApi credential: ingest key', () => {
-	it('has an optional, hidden ingest key', () => {
-		const field = new SchemaBounceApi().properties.find((p) => p.name === 'ingestApiKey');
-		expect(field?.typeOptions).toEqual({ password: true });
-		expect(field?.required).toBeFalsy();
+describe('SchemaBounceApi credential: one credential', () => {
+	it('has no separate ingest key field', () => {
+		const names = new SchemaBounceApi().properties.map((p) => p.name);
+		expect(names).not.toContain('ingestApiKey');
+		expect(names).toEqual(['apiUrl', 'workspaceId', 'clientId', 'clientSecret']);
 	});
 });
 
@@ -98,7 +98,10 @@ describe('SchemaBounce execute: send records', () => {
 		const { context, requests } = executeContext({
 			params,
 			items: [{ id: 1 }, { id: 2 }, { id: 3 }],
-			responses: [{ statusCode: 202, body: { count: 3, event_ids: ['a', 'b', 'c'] } }],
+			responses: [
+				tokenResponse,
+				{ statusCode: 202, body: { count: 3, event_ids: ['a', 'b', 'c'] } },
+			],
 		});
 		const [out] = await new SchemaBounce().execute.call(context);
 		expect(out).toEqual([
@@ -107,25 +110,22 @@ describe('SchemaBounce execute: send records', () => {
 				pairedItem: [{ item: 0 }, { item: 1 }, { item: 2 }],
 			},
 		]);
-		expect(requests).toHaveLength(1);
-		expect(requests[0]).toMatchObject({
+		expect(requests).toHaveLength(2);
+		expect(requests[1]).toMatchObject({
 			method: 'POST',
 			url: 'https://api.example.test/ingest/webhook/r2/batch',
 			body: [{ id: 1 }, { id: 2 }, { id: 3 }],
 		});
-		expect(requests[0]?.headers).toMatchObject({ 'X-API-Key': 'sbk_ingest_secret' });
+		expect(requests[1]?.headers).toMatchObject({ Authorization: `Bearer ${TOKEN}` });
+		expect(requests[1]?.headers).not.toHaveProperty('X-API-Key');
 	});
 
-	it('fails with a clear message when the credential has no ingest key', async () => {
-		const { context, requests } = executeContext({
+	it('names the missing scope and role when ingest answers 403', async () => {
+		const { context } = executeContext({
 			params,
-			responses: [],
-			credentials: { ...CREDS },
+			responses: [tokenResponse, { statusCode: 403, body: { error: 'forbidden' } }],
 		});
-		await expect(new SchemaBounce().execute.call(context)).rejects.toThrow(
-			/Ingest key is required/,
-		);
-		expect(requests).toHaveLength(0);
+		await expect(new SchemaBounce().execute.call(context)).rejects.toThrow(/pipeline:write/);
 	});
 
 	it('requires a route', async () => {

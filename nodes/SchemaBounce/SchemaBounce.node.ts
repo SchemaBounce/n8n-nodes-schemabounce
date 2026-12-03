@@ -114,7 +114,7 @@ export class SchemaBounce implements INodeType {
 				default: '',
 				required: true,
 				description:
-					'A pipeline route whose source is an inbound webhook. Needs an ingest key on the credential. Choose from the list, or specify an ID using an <a href="https://docs.n8n.io/code/expressions/">expression</a>.',
+					'A pipeline route whose source is an inbound webhook. Sends with the service account token, which needs the pipeline:write scope. Choose from the list, or specify an ID using an <a href="https://docs.n8n.io/code/expressions/">expression</a>.',
 				displayOptions: { show: { resource: ['record'], operation: ['send'] } },
 			},
 			{
@@ -234,6 +234,9 @@ export class SchemaBounce implements INodeType {
 		const creds = parseCredentials(node, await this.getCredentials('schemaBounceApi'));
 		const deps = { http: httpFor(this), node, sleep, now: () => Date.now() };
 
+		let token: string | undefined;
+		const tokenFor = async () => (token ??= await exchangeToken(deps, creds));
+
 		// Send records works on the whole input at once: every item is a record
 		// in one batch, and the answer is one summary item.
 		if (
@@ -246,9 +249,8 @@ export class SchemaBounce implements INodeType {
 				if (!routeId) {
 					throw new NodeOperationError(node, 'Route is required');
 				}
-				const result = await sendRecords(deps, creds, {
+				const result = await sendRecords(deps, creds, await tokenFor(), {
 					routeId,
-					ingestKey: creds.ingestApiKey ?? '',
 					records: items.map((item) => item.json),
 				});
 				return [
@@ -269,9 +271,6 @@ export class SchemaBounce implements INodeType {
 				throw wrapped;
 			}
 		}
-
-		let token: string | undefined;
-		const tokenFor = async () => (token ??= await exchangeToken(deps, creds));
 
 		for (let i = 0; i < items.length; i++) {
 			try {

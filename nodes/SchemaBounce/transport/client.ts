@@ -12,9 +12,6 @@ export interface SchemaBounceCredentials {
 	workspaceId: string;
 	clientId: string;
 	clientSecret: string;
-	// Only Send records uses it: the ingest endpoint takes an ingest key, not
-	// the service account token.
-	ingestApiKey?: string;
 }
 
 export interface HttpRequest {
@@ -92,9 +89,6 @@ export function parseCredentials(
 		workspaceId: requiredString(node, values, 'workspaceId', 'Workspace ID'),
 		clientId: requiredString(node, values, 'clientId', 'Client ID'),
 		clientSecret: requiredString(node, values, 'clientSecret', 'Client Secret'),
-		...(typeof values.ingestApiKey === 'string' && values.ingestApiKey.trim()
-			? { ingestApiKey: values.ingestApiKey.trim() }
-			: {}),
 	};
 }
 

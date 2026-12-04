@@ -1,11 +1,19 @@
 # n8n-nodes-schemabounce
 
-An [n8n](https://n8n.io) community node that runs a hosted [SchemaBounce](https://schemabounce.com) agent. Send an agent a message, wait for it to finish, and use its reply in the rest of your workflow. The node also works as a tool for n8n's AI Agent node.
+[n8n](https://n8n.io) community nodes for [SchemaBounce](https://schemabounce.com), a data movement platform. Start a workflow when a pipeline captures a database change, send records into a SchemaBounce pipeline, and pause or resume a pipeline route. The same node also runs a hosted SchemaBounce agent and works as a tool for n8n's AI Agent node.
 
 Setup from the SchemaBounce side: [Connect an Orchestrator](https://schemabounce.com/docs/integrations/connect-orchestrator). Product docs: [schemabounce.com/docs](https://schemabounce.com/docs).
 
+| Node | What it does |
+| --- | --- |
+| **SchemaBounce Trigger** | Starts a workflow on each row inserted, updated or deleted in a source that a pipeline route captures. |
+| **SchemaBounce** → Record → Send | Sends the input items into a pipeline route whose source is an inbound webhook. |
+| **SchemaBounce** → Pipeline Route → Pause, Resume | Stops or restarts a route. |
+| **SchemaBounce** → Agent → Run, Task → Get | Sends a message to a hosted agent and returns its reply. |
+
 - [Installation](#installation)
 - [Credentials](#credentials)
+- [SchemaBounce Trigger](#schemabounce-trigger)
 - [Operations](#operations)
 - [Example workflow](#example-workflow)
 - [Use it as an AI Agent tool](#use-it-as-an-ai-agent-tool)
@@ -22,9 +30,17 @@ Follow n8n's [community node installation guide](https://docs.n8n.io/integration
 
 ## Credentials
 
-The node signs in with a SchemaBounce workspace service account.
+The nodes sign in with a SchemaBounce workspace service account.
 
-1. In SchemaBounce, open **Agents → Orchestrators**, choose the agent this workflow will use, and select **Create adapter config**. This creates a service account limited to that one agent. You can also create one in **Workspace Settings → Service Accounts**. Give it access to the agent and nothing else.
+1. In SchemaBounce, open **Workspace Settings → Service Accounts** and create an account. Give it only what the nodes you use need:
+
+| You use | Scopes the service account needs |
+| --- | --- |
+| Trigger | `environments:read`, `pipeline:read`, `pipeline:write`, `sinks:read`, `sinks:write` |
+| Record → Send | `environments:read`, `pipeline:read` (the route list), `pipeline:write` (the send itself). The role must also allow pipeline management. |
+| Pipeline Route → Pause, Resume | `environments:read`, `pipeline:read`, `pipeline:write` |
+| Agent, Task | access to the agent. **Agents → Orchestrators → Create adapter config** creates an account limited to one agent. |
+
 2. Copy the client ID and client secret. The secret is shown once.
 3. In n8n, add a **SchemaBounce API** credential:
 
@@ -35,9 +51,61 @@ The node signs in with a SchemaBounce workspace service account.
 | Client ID | The service account client ID. |
 | Client Secret | The service account client secret. |
 
-**Test** on the credential exchanges the client ID and secret for a token. A green result means the credential is valid. It does not check access to a particular agent.
+**Test** on the credential exchanges the client ID and secret for a token. A green result means the credential is valid. It does not check access to a particular route or agent.
+
+## SchemaBounce Trigger
+
+Starts the workflow for each change a pipeline route captures. Pick the **Environment** and the **Route** (both come from your workspace), and which **Changes** to listen for: insert, update, delete.
+
+How it works. Turning the workflow on creates a webhook destination in the route's environment, pointed at the workflow's n8n webhook URL, and binds it to the route. Turning the workflow off removes both. SchemaBounce signs every delivery (`X-SchemaBounce-Signature`, an HMAC of the timestamp and body), and the node rejects any request without a valid signature or older than five minutes, so the public webhook URL cannot be used to start the workflow by hand. The signing secret is kept in the workflow's static data.
+
+Each delivery is one item with the event as SchemaBounce sends it:
+
+```json
+{
+  "id": "98213238-ca4c-489d-99fc-ad80f3ed1e21",
+  "source_type": "webhook",
+  "source_name": "webhook_batch",
+  "event_type": "insert",
+  "operation": "INSERT",
+  "payload": { "order_id": 3, "total": 7 },
+  "produced_at": "2026-12-03T18:38:05.471514723Z",
+  "timestamp": "2026-12-03T18:38:05.480540136Z",
+  "route_id": "79a6fab9-bfa0-4951-8322-e10d7abda0c7",
+  "workspace_id": "ws_h0gkvnch",
+  "environment_id": "env_2j6c1oqp",
+  "metadata": { "enqueued_at": "2026-12-03T18:38:05.480540136Z", "lsn": "" }
+}
+```
+
+For a database source the event also carries the table and schema, and `payload` is the changed row. The sample above came from a webhook-source route, which uses the same delivery path.
+
+Two limits to plan for:
+
+- **The n8n webhook URL must be public.** SchemaBounce refuses to deliver to private addresses, so a self-hosted n8n on a private network cannot receive deliveries. Set `WEBHOOK_URL` on n8n to its public address.
+- **Each turn on or off takes about 40 seconds to apply.** Adding or removing the destination re-renders the environment's worker. The first delivery arrives after that.
+
+Pausing the route in SchemaBounce stops deliveries without removing the destination.
 
 ## Operations
+
+### Record → Send
+
+Sends every input item to a pipeline route whose source is an inbound webhook, as one batch (up to 1000 items per request, split automatically). It runs once for the whole input and returns one item.
+
+| Parameter | Description |
+| --- | --- |
+| Route | A webhook-source route. The list shows webhook routes in every environment. |
+
+Sends with the same service account token as every other operation, as `Authorization: Bearer`. There is no separate ingest key. The service account needs the `pipeline:write` scope and a role that allows pipeline management, and the route must be in the credential's workspace; otherwise the node fails and names what is missing. Output:
+
+```json
+{ "accepted": 3, "eventIds": ["47612537-0e35-4e63-988a-635e77f0c94e", "..."], "routeId": "79a6fab9-bfa0-4951-8322-e10d7abda0c7" }
+```
+
+### Pipeline Route → Pause, Resume
+
+Pauses or resumes a route. Pick the **Environment**, then the **Route**. Output: `{ "routeId", "status", "environmentId" }` where `status` is `paused` or `active`.
 
 ### Agent → Run
 
@@ -102,7 +170,7 @@ A webhook asks a SchemaBounce agent a question and responds with the answer. Imp
       },
       "name": "SchemaBounce",
       "type": "@schemabounce/n8n-nodes-schemabounce.schemaBounce",
-      "typeVersion": 1,
+      "typeVersion": 2,
       "position": [240, 0],
       "credentials": { "schemaBounceApi": { "id": "", "name": "SchemaBounce API" } }
     }

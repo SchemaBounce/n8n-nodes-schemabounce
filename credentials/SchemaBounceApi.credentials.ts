@@ -10,8 +10,7 @@ export class SchemaBounceApi implements ICredentialType {
 		dark: 'file:../nodes/SchemaBounce/schemabounce.svg',
 	} as const;
 
-	documentationUrl =
-		'https://github.com/SchemaBounce/n8n-nodes-schemabounce#credentials';
+	documentationUrl = 'https://github.com/SchemaBounce/n8n-nodes-schemabounce#credentials';
 
 	properties: INodeProperties[] = [
 		{

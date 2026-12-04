@@ -1,11 +1,16 @@
-import type { IExecuteFunctions, IHttpRequestMethods, ILoadOptionsFunctions } from 'n8n-workflow';
+import type {
+	IExecuteFunctions,
+	IHookFunctions,
+	IHttpRequestMethods,
+	ILoadOptionsFunctions,
+} from 'n8n-workflow';
 import type { HttpFn } from './transport/client';
 import { failure } from './transport/errors';
 
 // httpFor adapts n8n's request helper to the client's HttpFn. A transport
 // failure is rewrapped as a plain message so no request detail (headers,
 // credentials) can travel with the error.
-export function httpFor(context: IExecuteFunctions | ILoadOptionsFunctions): HttpFn {
+export function httpFor(context: IExecuteFunctions | ILoadOptionsFunctions | IHookFunctions): HttpFn {
 	return async (request) => {
 		try {
 			const response = await context.helpers.httpRequest({
